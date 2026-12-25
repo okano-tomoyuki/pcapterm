@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pcapterm"
+version = "0.1.0"
+description = "View packet captures in the terminal. tshark reads the packets; tuitkinter draws the window"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.8"
+dependencies = ["tuitkinter>=0.2.0"]
+keywords = ["pcap", "pcapng", "tshark", "wireshark", "tui", "terminal", "tkinter"]
+classifiers = [
+    "Environment :: Console",
+    "Intended Audience :: System Administrators",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: System :: Networking :: Monitoring",
+]
+
+[project.urls]
+Homepage = "https://github.com/okano-tomoyuki/pcapterm"
+
+[project.scripts]
+pcapterm = "pcapterm.__main__:main"
+
+[tool.setuptools]
+packages = ["pcapterm"]

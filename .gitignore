@@ -221,3 +221,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# 開発の文書(ADRなど)はGitで管理しない
+.idea/
