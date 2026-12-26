@@ -1,12 +1,13 @@
 """画面(tuitkinterか、標準のtkinter)。
 
-上からパケットの一覧、選んだパケットの項目の木、16進のダンプの3段。読み解きはtsharkに任せる(tshark.py)。
+上からパケットの一覧、選んだパケットの項目の木、16進のダンプの3段。読み解きはbackend(tshark.pyか
+builtin.pyのBackend)に任せる。
 """
 
 import importlib
 import os
 
-from . import tshark as ts
+from .model import COLUMNS
 
 # 一覧の行の色。Wiresharkの既定の色分けに近いもの(プロトコルの列で決める)
 ROW_COLORS = {
@@ -54,14 +55,14 @@ def byte_ranges(pos, size, length):
 
 
 class App:
-    def __init__(self, tk, path=None, tshark=None, display_filter="", follow=False):
+    def __init__(self, tk, path, backend, display_filter="", follow=False):
         self.tk = tk
         self.ttk = importlib.import_module(tk.__name__ + ".ttk")
-        self.tshark = tshark
+        self.backend = backend
         self.path = None
         self.follow = follow
         self.listing = None
-        self.pending = None          # 項目の木を取りに行っているもの(ts.Detail)
+        self.pending = None          # 項目の木を取りに行っているもの(backendのDetail)
         self.wanted = None           # いま選んでいるパケットの番号
         self.nodes = {}              # 項目の木のitem -> Node
         self.data = b""
@@ -119,7 +120,7 @@ class App:
         self.panes = panes
 
         top = ttk.Frame(panes)
-        names = [c for c, _ in ts.COLUMNS]
+        names = COLUMNS
         self.list = ttk.Treeview(top, columns=names, show="headings", selectmode="browse")
         for name in names:
             self.list.heading(name, text=name, anchor="w")
@@ -185,7 +186,9 @@ class App:
         self._clear_detail()
         self.count = 0
         self.wanted = None
-        self.listing = ts.Listing(self.tshark, self.path, self.filter.get().strip(), follow=self.follow)
+        self.time_width = WIDTHS["Time"]
+        self.list.column("Time", width=self.time_width * self.unit)
+        self.listing = self.backend.listing(self.path, self.filter.get().strip(), follow=self.follow)
         self.status.set("Reading %s..." % self.path)
         self._pump(self.listing)
 
@@ -198,16 +201,24 @@ class App:
             for values in rows:
                 self.list.insert("", "end", iid=values[0], values=values, tags=(values[4],))
             self.count += len(rows)
+            self._fit_time(rows)
             if self.follow and at_end:
                 self.list.see(self.list.get_children()[-1])
         if listing.error:
-            self.status.set("tshark: %s" % listing.error.splitlines()[-1])
+            self.status.set("%s: %s" % (self.backend.name, listing.error.splitlines()[-1]))
         elif listing.done and not rows:
             self._show_count("")
             return
         else:
             self._show_count("following" if self.follow else "reading")
         self.root.after(100 if self.follow and not rows else 20, self._pump, listing)
+
+    def _fit_time(self, rows):
+        """Timeの列を、時刻の文が収まる幅にする(ナノ秒のファイルや、長いキャプチャでは長くなる)。"""
+        width = max(len(r[1]) for r in rows) + 1
+        if width > self.time_width:
+            self.time_width = width
+            self.list.column("Time", width=width * self.unit)
 
     def _at_end(self):
         """一覧の最後の行が見えているか(追っているときは、そのとき最後へ送る)。"""
@@ -221,6 +232,7 @@ class App:
         parts = ["%d packets%s" % (self.count, " (filter: %s)" % f if f else "")]
         if state:
             parts.append(state)
+        parts.append("[%s]" % self.backend.name)       # どちらで読み解いているか
         parts.append(self.path)
         self.status.set("  ".join(parts))
 
@@ -264,7 +276,7 @@ class App:
             self._fetch()
 
     def _fetch(self):
-        self.pending = ts.Detail(self.tshark, self.path, self.wanted)
+        self.pending = self.backend.detail(self.path, self.wanted)
         self._wait(self.pending)
 
     def _wait(self, job):
@@ -278,7 +290,7 @@ class App:
             return
         if job.error:
             self._clear_detail()
-            self.status.set("tshark: %s" % job.error.splitlines()[-1])
+            self.status.set("%s: %s" % (self.backend.name, job.error.splitlines()[-1]))
             return
         self._show_detail(*job.result)
 

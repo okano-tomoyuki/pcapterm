@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "pcapterm"
 version = "0.1.0"
-description = "View packet captures in the terminal. tshark reads the packets; tuitkinter draws the window"
+description = "View packet captures in the terminal, with tshark or a built-in decoder; tuitkinter draws the window"
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.8"

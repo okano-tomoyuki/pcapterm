@@ -14,7 +14,9 @@ import threading
 import time
 import xml.etree.ElementTree as ET
 
-# 一覧の列: (見出し, tsharkの項目)。Wiresharkの既定の列と同じ
+from .model import Node
+
+# 一覧の列: (見出し, tsharkの項目)。見出しはmodel.COLUMNSと同じ
 COLUMNS = [
     ("No.", "frame.number"),
     ("Time", "_ws.col.Time"),
@@ -137,20 +139,6 @@ class Listing:
             pass
 
 
-class Node:
-    """項目の木の1つ。textはWiresharkの詳細の欄と同じ文。pos、sizeはパケットの中のバイトの位置"""
-
-    def __init__(self, text, pos=None, size=None, name=""):
-        self.text = text
-        self.pos = pos
-        self.size = size
-        self.name = name
-        self.children = []
-
-    def __repr__(self):
-        return "Node(%r, %r, %r, %d children)" % (self.text, self.pos, self.size, len(self.children))
-
-
 def _int(s):
     try:
         return int(s)
@@ -212,3 +200,16 @@ class Detail:
             self.error = str(e)
         self.done = True
 
+
+
+class Backend:
+    name = "tshark"
+
+    def __init__(self, tshark):
+        self.tshark = tshark
+
+    def listing(self, path, display_filter="", follow=False, interval=0.2):
+        return Listing(self.tshark, path, display_filter, follow, interval)
+
+    def detail(self, path, number):
+        return Detail(self.tshark, path, number)
